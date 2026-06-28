@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+    <link rel="stylesheet" href="Styles.css">
+</head>
+<body class="theme-light weather-clear">
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-name">Weather</span>
+      </div>
+      <nav id="main-nav" class="main-nav header-nav" aria-label="Main navigation">
+        <button class="nav-btn active" data-view="current" type="button">Current</button>
+        <button class="nav-btn" data-view="hourly" type="button">Hourly</button>
+        <button class="nav-btn" data-view="daily" type="button">5 Day</button>
+        <button class="nav-btn" data-view="history" type="button">History</button>
+        <button class="nav-btn" data-view="favorites" type="button">Favorites</button>
+      </nav>
+      <div class="topbar-actions">
+        <button id="geo-btn" class="icon-btn" type="button" title="Use current location">📍</button>
+        <button id="theme-toggle" class="icon-btn" type="button" title="Toggle dark mode">🌙</button>
+      </div>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel panel-search" id="section-current">
+        <div class="search-block">
+          <label for="search-input" class="visually-hidden">Search city</label>
+          <div class="search-field">
+            <input id="search-input" type="text" placeholder="Search city or ZIP code" spellcheck="false" autocomplete="off">
+            <button id="search-btn" type="button" class="search-button" title="Search weather">🔎</button>
+          </div>
+          <div class="chip-row">
+            <button id="favorite-btn" type="button" class="chip">☆</button>
+          </div>
+        </div>
+
+        <div class="current-weather-card">
+            <!-- header navigation moved to topbar; keep panel controls minimal -->
+          <div class="weather-header">
+            <div>
+              <p class="weather-label">Current weather</p>
+              <h1 class="city-name">Kakinada</h1>
+              <p class="weather-description">Sunny skies</p>
+            </div>
+            <img src="Images/sunny.png" alt="weather icon" class="weather-icon" id="current-icon">
+          </div>
+
+          <div class="weather-data">
+            <div class="weather-temp">
+              <span class="temp-value">29</span>
+              <span class="temp-unit">°C</span>
+            </div>
+            <div class="weather-stats">
+              <div>
+                <p class="stat-value" id="feels-like">25°</p>
+                <p class="stat-label">Feels like</p>
+              </div>
+              <div>
+                <p class="stat-value" id="humidity">50%</p>
+                <p class="stat-label">Humidity</p>
+              </div>
+              <div>
+                <p class="stat-value" id="wind">8 km/h</p>
+                <p class="stat-label">Wind</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel panel-hourly" id="section-hourly">
+        <div class="forecast-panel-header">
+          <h2>Hourly forecast</h2>
+          <p class="subtext">Next 12 hours of temperature, wind and sky conditions.</p>
+        </div>
+        <div class="forecast-card" id="hourly-card">
+          <div class="forecast-header">
+            <h3>Hourly details</h3>
+            <span class="forecast-count" id="hourly-count">12 hours</span>
+          </div>
+          <div class="hourly-list" id="hourly-list"></div>
+        </div>
+      </section>
+
+      <section class="panel panel-daily" id="section-daily">
+        <div class="forecast-panel-header">
+          <h2>5-day forecast</h2>
+          <p class="subtext">Daily summary with highs, lows and weather icons.</p>
+        </div>
+        <div class="forecast-card" id="daily-card">
+          <div class="forecast-header">
+            <h3>Daily details</h3>
+          </div>
+          <div class="daily-list" id="daily-list"></div>
+        </div>
+      </section>
+
+      <aside class="panel panel-sidebar" id="section-sidebar">
+        <div class="list-block">
+          <div class="list-header">
+            <h3>Search history</h3>
+            <button id="clear-history" type="button" class="text-button">Clear</button>
+          </div>
+          <div class="history-list" id="history-list"></div>
+        </div>
+
+        <div class="list-block">
+          <div class="list-header">
+            <h3>Favorite cities</h3>
+          </div>
+          <div class="favorites-list" id="favorites-list"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <script>
+
+    const apiKey = "8207ef5974f9c126e5f1bba1239e4806";
+    const currentWeatherUrl = "https://api.openweathermap.org/data/2.5/weather?units=metric";
+    const forecastUrl = "https://api.openweathermap.org/data/2.5/forecast?units=metric";
+
+    const searchInput = document.querySelector("#search-input");
+    const searchBtn = document.querySelector("#search-btn");
+    const geoBtn = document.querySelector("#geo-btn");
+    const themeToggle = document.querySelector("#theme-toggle");
+    const favoriteBtn = document.querySelector("#favorite-btn");
+    const clearHistoryBtn = document.querySelector("#clear-history");
+
+    const cityNameEl = document.querySelector(".city-name");
+    const descEl = document.querySelector(".weather-description");
+    const tempValueEl = document.querySelector(".temp-value");
+    const feelsEl = document.querySelector("#feels-like");
+    const humidityEl = document.querySelector("#humidity");
+    const windEl = document.querySelector("#wind");
+    const weatherIcon = document.querySelector("#current-icon");
+    const hourlyList = document.querySelector("#hourly-list");
+    const dailyList = document.querySelector("#daily-list");
+    const historyList = document.querySelector("#history-list");
+    const favoritesList = document.querySelector("#favorites-list");
+    const hourlyCount = document.querySelector("#hourly-count");
+    const navButtons = document.querySelectorAll('#main-nav .nav-btn');
+    const sectionCurrent = document.querySelector('#section-current');
+    const sectionHourly = document.querySelector('#section-hourly');
+    const sectionSidebar = document.querySelector('#section-sidebar');
+    const hourlyCard = document.querySelector('#hourly-card');
+    const dailyCard = document.querySelector('#daily-card');
+
+    let state = {
+      currentCity: "Kakinada",
+      history: [],
+      favorites: [],
+      theme: "light"
+    };
+
+    const iconMap = {
+      Clear: "Images/sunny.png",
+      Clouds: "Images/cloudy.png",
+      Rain: "Images/rain.png",
+      Drizzle: "Images/drizzle.png",
+      Mist: "Images/mist.png",
+      Snow: "Images/snow.png",
+      Thunderstorm: "Images/rain.png"
+    };
+
+    function getWeatherClass(main) {
+      const map = {
+        Clear: "weather-clear",
+        Clouds: "weather-clouds",
+        Rain: "weather-rain",
+        Drizzle: "weather-rain",
+        Mist: "weather-mist",
+        Smoke: "weather-smoke",
+        Haze: "weather-smoke",
+        Fog: "weather-smoke",
+        Snow: "weather-snow",
+        Thunderstorm: "weather-storm"
+      };
+      return map[main] || "weather-clear";
+    }
+
+    function saveState() {
+      localStorage.setItem("weatherHistory", JSON.stringify(state.history));
+      localStorage.setItem("weatherFavorites", JSON.stringify(state.favorites));
+      localStorage.setItem("weatherTheme", state.theme);
+    }
+
+    function loadState() {
+      state.history = JSON.parse(localStorage.getItem("weatherHistory") || "[]");
+      state.favorites = JSON.parse(localStorage.getItem("weatherFavorites") || "[]");
+      state.theme = localStorage.getItem("weatherTheme") || "light";
+      document.body.classList.toggle("theme-dark", state.theme === "dark");
+      document.body.classList.toggle("theme-light", state.theme === "light");
+      themeToggle.textContent = state.theme === "dark" ? "☀️" : "🌙";
+    }
+
+    function renderLists() {
+      historyList.innerHTML = state.history.length ? state.history.map(city => `<button type="button" class="list-item" data-city="${city}">${city}</button>`).join("") : "<div class='empty'>No search history yet.</div>";
+      favoritesList.innerHTML = state.favorites.length ? state.favorites.map(city => `<div class="favorite-row"><button type="button" class="list-item" data-city="${city}">${city}</button><button type="button" class="remove-button" data-remove="${city}" aria-label="Remove ${city}">×</button></div>`).join("") : "<div class='empty'>No favorite cities yet.</div>";
+    }
+
+    function addToHistory(city) {
+      if (!city) return;
+      state.history = [city, ...state.history.filter(item => item.toLowerCase() !== city.toLowerCase())].slice(0, 8);
+      saveState();
+      renderLists();
+    }
+
+    function toggleFavorite(city) {
+      if (!city) return;
+      const exists = state.favorites.some(item => item.toLowerCase() === city.toLowerCase());
+      if (exists) {
+        state.favorites = state.favorites.filter(item => item.toLowerCase() !== city.toLowerCase());
+        favoriteBtn.textContent = "☆ Add favorite";
+      } else {
+        state.favorites = [city, ...state.favorites.filter(item => item.toLowerCase() !== city.toLowerCase())].slice(0, 8);
+        favoriteBtn.textContent = "★ Favorite";
+      }
+      saveState();
+      renderLists();
+    }
+
+    function updateFavoriteButton(city) {
+      if (!city) return;
+      const favorite = state.favorites.some(item => item.toLowerCase() === city.toLowerCase());
+      favoriteBtn.textContent = favorite ? "★ Favorite" : "☆ Add favorite";
+    }
+
+    function formatHour(timestamp, timezoneOffset) {
+      const date = new Date((timestamp + timezoneOffset) * 1000);
+      return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    }
+
+    function formatDay(timestamp, timezoneOffset) {
+      const date = new Date((timestamp + timezoneOffset) * 1000);
+      return date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+    }
+
+    async function fetchWeather(city) {
+      const url = `${currentWeatherUrl}&q=${encodeURIComponent(city)}&appid=${apiKey}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("City not found");
+      return response.json();
+    }
+
+    async function fetchWeatherByCoords(lat, lon) {
+      const url = `${currentWeatherUrl}&lat=${lat}&lon=${lon}&appid=${apiKey}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Location weather unavailable");
+      return response.json();
+    }
+
+    async function fetchForecast(city, lat, lon) {
+      const url = lat && lon
+        ? `${forecastUrl}&lat=${lat}&lon=${lon}&appid=${apiKey}`
+        : `${forecastUrl}&q=${encodeURIComponent(city)}&appid=${apiKey}`;
+      const response = await fetch(url);
+      if (!response.ok) throw new Error("Forecast unavailable");
+      return response.json();
+    }
+
+    function renderWeather(current, forecast) {
+      const weatherMain = current.weather[0].main;
+      const icon = iconMap[weatherMain] || iconMap.Clear;
+      document.body.classList.remove("weather-clear", "weather-clouds", "weather-rain", "weather-mist", "weather-smoke", "weather-snow", "weather-storm");
+      document.body.classList.add(getWeatherClass(weatherMain));
+
+      cityNameEl.textContent = `${current.name}, ${current.sys.country}`;
+      descEl.textContent = `${current.weather[0].description}`;
+      tempValueEl.textContent = Math.round(current.main.temp);
+      feelsEl.textContent = `${Math.round(current.main.feels_like)}°`;
+      humidityEl.textContent = `${current.main.humidity}%`;
+      windEl.textContent = `${Math.round(current.wind.speed)} km/h`;
+      weatherIcon.src = icon;
+      weatherIcon.alt = current.weather[0].main;
+      state.currentCity = current.name;
+      updateFavoriteButton(current.name);
+      addToHistory(current.name);
+      renderHourly(forecast);
+      renderDaily(forecast);
+    }
+
+    function renderHourly(forecast) {
+      const timezoneOffset = forecast.city.timezone;
+      const hours = forecast.list.slice(0, 12);
+      hourlyCount.textContent = `${hours.length} hours`;
+      hourlyList.innerHTML = hours.map(item => {
+        const label = formatHour(item.dt, timezoneOffset);
+        const icon = iconMap[item.weather[0].main] || iconMap.Clear;
+        const temp = Math.round(item.main.temp);
+        return `
+          <article class="hour-item">
+            <span class="hour-label">${label}</span>
+            <img src="${icon}" alt="${item.weather[0].main}" class="hour-icon">
+            <span class="hour-temp">${temp}°</span>
+          </article>
+        `;
+      }).join("");
+    }
+
+    function renderDaily(forecast) {
+      const timezoneOffset = forecast.city.timezone;
+      const dailyMap = {};
+      forecast.list.forEach(item => {
+        const dateKey = new Date((item.dt + timezoneOffset) * 1000).toISOString().slice(0, 10);
+        if (!dailyMap[dateKey]) dailyMap[dateKey] = [];
+        dailyMap[dateKey].push(item);
+      });
+      const days = Object.values(dailyMap).slice(0, 5);
+      dailyList.innerHTML = days.map(dayItems => {
+        const first = dayItems[Math.floor(dayItems.length / 2)];
+        const dayLabel = formatDay(first.dt, timezoneOffset);
+        const temps = dayItems.map(item => item.main.temp);
+        const minTemp = Math.round(Math.min(...temps));
+        const maxTemp = Math.round(Math.max(...temps));
+        const icon = iconMap[first.weather[0].main] || iconMap.Clear;
+        return `
+          <article class="daily-item">
+            <span class="daily-day">${dayLabel}</span>
+            <img src="${icon}" alt="${first.weather[0].main}" class="daily-icon">
+            <span class="daily-temp">${maxTemp}° / ${minTemp}°</span>
+          </article>
+        `;
+      }).join("");
+    }
+
+    async function updateWeather({ city, lat, lon }) {
+      try {
+        const current = lat && lon ? await fetchWeatherByCoords(lat, lon) : await fetchWeather(city);
+        const forecastData = lat && lon ? await fetchForecast(null, lat, lon) : await fetchForecast(city);
+        renderWeather(current, forecastData);
+      } catch (error) {
+        alert(error.message);
+      }
+    }
+
+    function handleCityClick(event) {
+      const city = event.target.dataset.city;
+      if (city) {
+        searchInput.value = city;
+        updateWeather({ city });
+      }
+    }
+
+    function handleRemoveClick(event) {
+      const city = event.target.dataset.remove;
+      if (!city) return;
+      state.favorites = state.favorites.filter(item => item.toLowerCase() !== city.toLowerCase());
+      saveState();
+      renderLists();
+      if (state.currentCity.toLowerCase() === city.toLowerCase()) {
+        updateFavoriteButton(state.currentCity);
+      }
+    }
+
+    function showView(view) {
+      // only set active state and optionally scroll; keep all sections visible on the home page
+      navButtons.forEach(b => b.classList.toggle('active', b.dataset.view === view));
+      // smooth scroll to the requested section for quick focus
+      if (view === 'hourly' && hourlyCard) hourlyCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (view === 'daily' && dailyCard) dailyCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (view === 'history' && sectionSidebar) sectionSidebar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (view === 'favorites' && sectionSidebar) sectionSidebar.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (view === 'current' && sectionCurrent) sectionCurrent.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // nav button handlers
+    document.querySelector('#main-nav').addEventListener('click', (e) => {
+      const btn = e.target.closest('.nav-btn');
+      if (!btn) return;
+      showView(btn.dataset.view);
+    });
+
+    searchBtn.addEventListener("click", () => {
+      const query = searchInput.value.trim();
+      if (query) updateWeather({ city: query });
+    });
+
+    searchInput.addEventListener("keypress", event => {
+      if (event.key === "Enter") {
+        const query = searchInput.value.trim();
+        if (query) updateWeather({ city: query });
+      }
+    });
+
+    geoBtn.addEventListener("click", () => {
+      if (!navigator.geolocation) {
+        alert("Geolocation is not supported by your browser.");
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(position => {
+        updateWeather({ lat: position.coords.latitude, lon: position.coords.longitude });
+      }, () => {
+        alert("Unable to retrieve your location.");
+      });
+    });
+
+    themeToggle.addEventListener("click", () => {
+      state.theme = state.theme === "light" ? "dark" : "light";
+      document.body.classList.toggle("theme-dark", state.theme === "dark");
+      document.body.classList.toggle("theme-light", state.theme === "light");
+      themeToggle.textContent = state.theme === "dark" ? "☀️" : "🌙";
+      saveState();
+    });
+
+    favoriteBtn.addEventListener("click", () => {
+      toggleFavorite(state.currentCity);
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      state.history = [];
+      saveState();
+      renderLists();
+    });
+
+    historyList.addEventListener("click", handleCityClick);
+    favoritesList.addEventListener("click", event => {
+      if (event.target.classList.contains("remove-button")) {
+        handleRemoveClick(event);
+      } else {
+        handleCityClick(event);
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      loadState();
+      renderLists();
+      const lastSearch = state.history[0] || state.currentCity;
+      searchInput.value = lastSearch;
+      updateWeather({ city: lastSearch });
+      showView('current');
+    });
+    </script>
+</body>
+</html>
